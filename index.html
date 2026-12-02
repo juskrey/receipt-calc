@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Receipt Calc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Receipt Calc</title>
+<style>
+:root {
+  --bg: #f3f4f1; --card: #ffffff; --fg: #1d2220; --muted: #66706b; --line: #d9ddd8;
+  --accent: #b7791f; --accent-fg: #ffffff; --ok: #2f7a4f;
+  --sans: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #151816; --card: #1e2220; --fg: #e9ece8; --muted: #9aa49f; --line: #333a36;
+  --accent: #e0a23c; --accent-fg: #1a1406; --ok: #6cc08f; color-scheme: dark } }
+
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.45 var(--sans);
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 440px; margin: 0 auto; display: grid; gap: 18px }
+header h1 { font-size: 1.25rem; margin: 0; font-weight: 600 }
+header p { margin: 2px 0 0; color: var(--muted); font-size: .85rem }
+
+.inputs { display: grid; gap: 14px }
+label.field { display: grid; gap: 4px; font-size: .8rem; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .06em; font-weight: 500 }
+.money-in { position: relative }
+.money-in span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); font-family: var(--mono) }
+input[type=text] { width: 100%; font: 600 1.35rem var(--mono); color: var(--fg);
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px 10px 28px; font-variant-numeric: tabular-nums }
+input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; background: var(--card) }
+.seg button { font: 500 .9rem var(--sans); padding: 10px 8px; border: 0; background: transparent;
+  color: var(--fg); cursor: pointer }
+.seg button + button { border-left: 1px solid var(--line) }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-fg) }
+.seg-label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em;
+  font-weight: 500; margin-bottom: 4px }
+
+.check { display: flex; gap: 10px; align-items: center; font-size: .92rem }
+.check input { width: 20px; height: 20px; accent-color: var(--accent) }
+
+.receipt { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 14px }
+.row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center;
+  padding: 10px 0; border-top: 1px solid var(--line) }
+.row:first-child { border-top: 0 }
+.row .lab { min-width: 0 }
+.row .lab small { display: block; color: var(--muted); font-size: .75rem }
+.row .val { font: 600 1.05rem var(--mono); font-variant-numeric: tabular-nums; text-align: right;
+  user-select: all; -webkit-user-select: all }
+.row.total .lab { font-weight: 600 }
+.row.total .val { font-size: 1.3rem; color: var(--accent) }
+.copy { font: 500 .75rem var(--sans); border: 1px solid var(--line); background: transparent;
+  color: var(--muted); border-radius: 6px; padding: 4px 7px; cursor: pointer; min-width: 54px }
+.copy.done { color: var(--ok); border-color: var(--ok) }
+
+.note { font-size: .8rem; color: var(--muted); margin: 0 }
+details { font-size: .82rem; color: var(--muted) }
+details summary { cursor: pointer; color: var(--fg) }
+details ul { padding-left: 18px; margin: 6px 0 0 }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Receipt calculator</h1>
+    <p>Florida sales tax &amp; shipping</p>
+  </header>
+
+  <section class="inputs">
+    <label class="field" for="price">Artwork price
+      <div class="money-in"><span>$</span><input id="price" type="text" inputmode="decimal" autocomplete="off" value="3500"></div>
+    </label>
+
+    <label class="check" for="incl"><input id="incl" type="checkbox" checked> Price already includes tax (back it out)</label>
+
+    <label class="field" for="ship">Shipping &amp; delivery
+      <div class="money-in"><span>$</span><input id="ship" type="text" inputmode="decimal" autocomplete="off" value="0"></div>
+    </label>
+
+    <div>
+      <div class="seg-label">Where it goes</div>
+      <div class="seg" role="group" aria-label="Destination">
+        <button id="dFL" type="button" aria-pressed="true">Florida / handed over</button>
+        <button id="dOut" type="button" aria-pressed="false">Shipped outside FL</button>
+      </div>
+    </div>
+
+    <label class="field" for="sur">County surtax %
+      <div class="money-in"><span>%</span><input id="sur" type="text" inputmode="decimal" autocomplete="off" value="1"></div>
+    </label>
+  </section>
+
+  <section class="receipt" aria-live="polite">
+    <div class="row"><div class="lab">Artwork price</div><div class="val" id="oPrice"></div><button class="copy" type="button" data-t="oPrice">Copy</button></div>
+    <div class="row"><div class="lab">Shipping &amp; delivery</div><div class="val" id="oShip"></div><button class="copy" type="button" data-t="oShip">Copy</button></div>
+    <div class="row"><div class="lab">Subtotal</div><div class="val" id="oSub"></div><button class="copy" type="button" data-t="oSub">Copy</button></div>
+    <div class="row"><div class="lab">Florida sales tax <span id="oRate"></span><small id="oTaxNote"></small></div><div class="val" id="oTax"></div><button class="copy" type="button" data-t="oTax">Copy</button></div>
+    <div class="row total"><div class="lab">Total paid</div><div class="val" id="oTotal"></div><button class="copy" type="button" data-t="oTotal">Copy</button></div>
+  </section>
+
+  <p class="note" id="msg"></p>
+
+  <details>
+    <summary>How it calculates</summary>
+    <ul>
+      <li>Tax is 6% state plus the county surtax (Miami-Dade 1%), on price + shipping, same order as the receipt.</li>
+      <li>The county surtax only applies to the first $5,000 of a single item. Above that, only 6% state tax.</li>
+      <li>For delivery to another Florida county, set that county's surtax rate.</li>
+      <li>Shipped by you to an address outside Florida: no Florida tax.</li>
+      <li>"Includes tax" backs the tax out of the artwork price ($3,500 → $3,271.03 + $228.97). Shipping is then added on top and taxed.</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+(function () {
+  var STATE = 0.06, CAP = 5000;
+  var $ = function (id) { return document.getElementById(id); };
+  var inFL = true;
+
+  function num(s) {
+    var v = parseFloat(String(s).replace(/[$,\s]/g, ''));
+    return isFinite(v) && v >= 0 ? v : 0;
+  }
+  function r2(v) { return Math.round((v + Number.EPSILON) * 100) / 100; }
+  function money(v) {
+    return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function taxOn(base, sur) { return base * STATE + Math.min(base, CAP) * sur; }
+
+  function calc() {
+    var price = num($('price').value), ship = num($('ship').value);
+    var sur = num($('sur').value) / 100, incl = $('incl').checked;
+    var rate = STATE + sur;
+    var net, tax, sub, total;
+
+    if (!inFL) {
+      net = r2(price); sub = r2(net + ship); tax = 0; total = sub;
+    } else if (incl) {
+      var base = price / (1 + rate);
+      if (base > CAP) base = (price - CAP * sur) / (1 + STATE);
+      net = r2(base); sub = r2(net + ship);
+      tax = ship === 0 ? r2(price - net) : r2(taxOn(sub, sur));
+      total = r2(sub + tax);
+    } else {
+      net = r2(price); sub = r2(net + ship); tax = r2(taxOn(sub, sur)); total = r2(sub + tax);
+    }
+
+    $('oPrice').textContent = money(net);
+    $('oShip').textContent = money(ship);
+    $('oSub').textContent = money(sub);
+    $('oTax').textContent = money(tax);
+    $('oTotal').textContent = money(total);
+    $('oRate').textContent = inFL ? (r2(rate * 100) + '%') : '';
+    $('oTaxNote').textContent = !inFL ? 'Not taxed: shipped outside Florida'
+      : (sub > CAP && sur > 0 ? 'Surtax capped at first $5,000' : '6% state + ' + r2(sur * 100) + '% county');
+
+    var msg = '';
+    if (inFL && incl && ship > 0) msg = 'Tax is backed out of the artwork price; shipping is added on top and taxed.';
+    if (!inFL && incl) msg = 'Shipped outside Florida, so nothing is backed out. The price stays as typed.';
+    $('msg').textContent = msg;
+
+    try { localStorage.setItem('rc', JSON.stringify({ p: $('price').value, s: $('ship').value, u: $('sur').value, i: incl, f: inFL })); } catch (e) {}
+  }
+
+  function setDest(fl) {
+    inFL = fl;
+    $('dFL').setAttribute('aria-pressed', fl);
+    $('dOut').setAttribute('aria-pressed', !fl);
+    calc();
+  }
+
+  try {
+    var s = JSON.parse(localStorage.getItem('rc') || 'null');
+    if (s) { $('price').value = s.p; $('ship').value = s.s; $('sur').value = s.u; $('incl').checked = s.i; inFL = s.f; }
+  } catch (e) {}
+
+  ['price', 'ship', 'sur'].forEach(function (id) {
+    $(id).addEventListener('input', calc);
+    $(id).addEventListener('focus', function () { this.select(); });
+  });
+  $('incl').addEventListener('change', calc);
+  $('dFL').addEventListener('click', function () { setDest(true); });
+  $('dOut').addEventListener('click', function () { setDest(false); });
+
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var el = $(b.dataset.t), text = el.textContent;
+      function done() { b.textContent = 'Copied'; b.classList.add('done');
+        setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('done'); }, 1200); }
+      function fallback() { var r = document.createRange(); r.selectNodeContents(el);
+        var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+      try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+    });
+  });
+
+  setDest(inFL);
+})();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
